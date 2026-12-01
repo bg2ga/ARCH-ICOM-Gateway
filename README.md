@@ -88,7 +88,7 @@ make app          # bin/IcomLanBridge.app
 
 ## 文档与发布信息
 
+- [ARCH ICOM Gateway 1.0.18 发布说明](docs/RELEASE-1.0.18.md)
+- [1.0.18 测试证据](docs/TEST-EVIDENCE-1.0.18.md)
 - [使用与安装说明 PDF](docs/ARCH-ICOM-Gateway-使用与安装说明-2026.12.pdf)
-- [1.0.8 发布说明](docs/RELEASE-1.0.8.md)
-- [1.0.8 测试证据](docs/TEST-EVIDENCE-1.0.8.md)
 - [换电台与跨平台移植说明](docs/PORTING.md)

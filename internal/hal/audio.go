@@ -13,6 +13,13 @@ func (f AudioFormat) FrameBytes20ms() int {
 	return int(f.SampleRate) * int(f.Channels) * 2 / 50
 }
 
+// AudioDeviceOption is one selectable capture or playback device.
+type AudioDeviceOption struct {
+	Name    string `json:"name"`
+	UID     string `json:"uid"`
+	Default bool   `json:"default"`
+}
+
 // AudioEngine abstracts CoreAudio / ALSA / Mock capture (RX from radio) and playback (TX to radio).
 // All PCM exchanged with AudioEngine is S16LE at the requested AudioFormat; codec framing lives in server/audio.
 type AudioEngine interface {

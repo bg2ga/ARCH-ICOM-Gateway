@@ -18,6 +18,10 @@ func ListAudioDevices() ([]string, error) {
 	return nil, errors.New("malgo audio disabled at build time (-tags noaudio)")
 }
 
+func ListAudioDeviceOptions() ([]AudioDeviceOption, []AudioDeviceOption, error) {
+	return nil, nil, errors.New("malgo audio disabled at build time (-tags noaudio)")
+}
+
 func (noAudioStub) StartRX(context.Context, AudioFormat, func([]byte)) error {
 	return errors.New("malgo audio disabled at build time (-tags noaudio)")
 }

@@ -2,9 +2,14 @@
 set -euo pipefail
 
 if [ "${ARCH_GATEWAY_UPDATE_WORKER:-}" != "1" ]; then
-  UNIT="arch-icom-gateway-update-$(date +%s)"
-  exec systemd-run --collect --quiet --unit="$UNIT" --setenv=ARCH_GATEWAY_UPDATE_WORKER=1 \
-    /bin/bash "$0" "$@"
+  UNIT="arch-icom-gateway-update-$(date +%s)-$$"
+  exec /usr/bin/systemd-run --collect --quiet --unit="$UNIT"     --setenv=ARCH_GATEWAY_UPDATE_WORKER=1     /bin/bash "$0" "$@"
+fi
+
+exec 9>/run/arch-icom-gateway-update.lock
+if ! flock -n 9; then
+  echo "another ARCH ICOM Gateway update is already running" >&2
+  exit 3
 fi
 
 VERSION="${1:-}"
@@ -21,7 +26,7 @@ LOG=/var/log/arch-icom-gateway-update.log
 STATUS=/run/arch-icom-gateway-update.status
 : > "$LOG"
 echo "ARCH ICOM Gateway update to $VERSION started $(date -Is)" >>"$LOG"
-echo "running" > "$STATUS"
+echo "downloading" > "$STATUS"
 
 TMP=$(mktemp -d)
 cleanup() { rm -rf "$TMP"; }
@@ -33,6 +38,7 @@ mkdir -p "$EXTRACT"
 if ! curl -fsS --proto '=https' --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "ARCH-ICOM-Updater/$VERSION" -o "$PKG" "$URL" >>"$LOG" 2>&1; then
   echo "failed" > "$STATUS"; echo "download failed" >>"$LOG"; exit 1
 fi
+echo "verifying" > "$STATUS"
 if ! echo "$WANT_SHA  $PKG" | sha256sum -c - >>"$LOG" 2>&1; then
   echo "failed" > "$STATUS"; echo "sha256 failed" >>"$LOG"; exit 1
 fi
@@ -45,6 +51,7 @@ fi
 if tar -tzf "$PKG" | grep -Ev '^arch-icom-gateway-installer/' | grep -q .; then
   echo "failed" > "$STATUS"; echo "archive contains unexpected top-level entries" >>"$LOG"; exit 1
 fi
+echo "extracting" > "$STATUS"
 if ! tar --no-same-owner --no-same-permissions -xzf "$PKG" -C "$EXTRACT" >>"$LOG" 2>&1; then
   echo "failed" > "$STATUS"; echo "extract failed" >>"$LOG"; exit 1
 fi
@@ -55,6 +62,7 @@ fi
 if ! bash -n "$PKG_DIR/install.sh" >>"$LOG" 2>&1; then
   echo "failed" > "$STATUS"; echo "install.sh syntax failed" >>"$LOG"; exit 1
 fi
+echo "installing" > "$STATUS"
 if ! (cd "$PKG_DIR" && ARCH_UPDATE=1 bash ./install.sh >>"$LOG" 2>&1); then
   echo "failed" > "$STATUS"; echo "install failed" >>"$LOG"; exit 1
 fi

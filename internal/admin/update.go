@@ -11,13 +11,17 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
 	updateManifestURL = "https://hljrsa.cn:50113/releases/ota/arch-icom-gateway-version.json"
 	updateHelperPath  = "/usr/local/sbin/arch-icom-gateway-update"
+	updateStatusPath  = "/run/arch-icom-gateway-update.status"
 )
+
+var updateStartMu sync.Mutex
 
 type updateManifest struct {
 	VersionCode int    `json:"versionCode"`
@@ -33,6 +37,7 @@ type updateStatus struct {
 	Status    string `json:"status"`
 	Version   string `json:"version"`
 	Installed string `json:"installed"`
+	Progress  int    `json:"progress"`
 	Message   string `json:"message,omitempty"`
 }
 
@@ -86,7 +91,7 @@ func updateHTTPClient() *http.Client {
 
 func readUpdateStatus() updateStatus {
 	status := updateStatus{Status: "idle", Version: BuildVersion}
-	if raw, err := os.ReadFile("/run/arch-icom-gateway-update.status"); err == nil {
+	if raw, err := os.ReadFile(updateStatusPath); err == nil {
 		status.Status = strings.TrimSpace(string(raw))
 	}
 	if raw, err := os.ReadFile("/opt/arch-icom-gateway/VERSION"); err == nil {
@@ -95,7 +100,64 @@ func readUpdateStatus() updateStatus {
 	if status.Status == "" {
 		status.Status = "idle"
 	}
+	status.Progress, status.Message = updateProgressText(status.Status)
+	if status.Status == "failed" {
+		if line := lastNonEmptyLogLine("/var/log/arch-icom-gateway-update.log"); line != "" {
+			status.Message = line
+		}
+	}
 	return status
+}
+
+func updateProgressText(status string) (int, string) {
+	switch status {
+	case "downloading":
+		return 22, "正在下载更新包"
+	case "verifying":
+		return 45, "正在校验 SHA-256"
+	case "extracting":
+		return 60, "正在解压安装包"
+	case "installing":
+		return 78, "正在安装并重启网关服务"
+	case "restarting":
+		return 88, "正在重启网关服务"
+	case "success":
+		return 100, "更新完成"
+	case "failed":
+		return 0, "更新失败"
+	case "running":
+		return 18, "正在准备更新"
+	default:
+		return 0, "等待更新任务"
+	}
+}
+
+func updateStatusIsActive(status string) bool {
+	switch status {
+	case "running", "downloading", "verifying", "extracting", "installing", "restarting":
+		return true
+	default:
+		return false
+	}
+}
+
+func updateStatusIsRecent() bool {
+	info, err := os.Stat(updateStatusPath)
+	return err == nil && time.Since(info.ModTime()) < 30*time.Minute
+}
+
+func lastNonEmptyLogLine(path string) string {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(string(raw), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if line := strings.TrimSpace(lines[i]); line != "" {
+			return line
+		}
+	}
+	return ""
 }
 
 func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
@@ -106,6 +168,7 @@ func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 	st := readUpdateStatus()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "status": st.Status, "version": st.Version, "installed": st.Installed,
+		"progress": st.Progress, "message": st.Message,
 	})
 }
 
@@ -191,6 +254,12 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	updateStartMu.Lock()
+	defer updateStartMu.Unlock()
+	if st := readUpdateStatus(); updateStatusIsActive(st.Status) && updateStatusIsRecent() {
+		writeErr(w, http.StatusConflict, "更新正在进行，请等待当前任务完成")
+		return
+	}
 	info := fetchUpdateInfo(r.Context())
 	if info.Error != "" {
 		writeErr(w, http.StatusServiceUnavailable, info.Error)
@@ -208,11 +277,32 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "更新助手未安装，请重新执行一键安装")
 		return
 	}
+	before := readUpdateStatus()
 	cmd := exec.Command("sudo", "-n", updateHelperPath, info.Latest, info.DownloadURL, info.SHA256)
 	if err := cmd.Start(); err != nil {
 		writeErr(w, http.StatusServiceUnavailable, "启动更新助手失败: "+err.Error())
 		return
 	}
 	go func() { _ = cmd.Wait() }()
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "更新已在后台启动，网关会在完成后自动重启"})
+	// Do not report success from an old /run status file. Wait until the helper
+	// records a new phase (or the target version appears).
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(100 * time.Millisecond)
+		st := readUpdateStatus()
+		if st.Installed == info.Latest {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "更新已在后台启动，网关会在完成后自动重启"})
+			return
+		}
+		if st.Status == "failed" {
+			writeErr(w, http.StatusServiceUnavailable, "更新助手启动失败: "+st.Message)
+			return
+		}
+		if st.Status != before.Status && st.Status != "idle" {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "更新已在后台启动，网关会在完成后自动重启"})
+			return
+		}
+	}
+	writeErr(w, http.StatusServiceUnavailable, "更新助手未启动，请重新执行一键安装")
+
 }

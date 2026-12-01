@@ -1,6 +1,10 @@
 package admin
 
-import "testing"
+import (
+	"testing"
+
+	"ic7300-lan-bridge/internal/hal"
+)
 
 func TestNormalizeRadioModel(t *testing.T) {
 	cases := map[string]string{
@@ -29,5 +33,17 @@ func TestNormalizeClientName(t *testing.T) {
 		if got := normalizeClientName(input); got != want {
 			t.Errorf("normalizeClientName(%q)=%q want %q", input, got, want)
 		}
+	}
+}
+func TestRecommendedAudioUIDPrefersUSBRadioAudio(t *testing.T) {
+	devices := []hal.AudioDeviceOption{
+		{Name: "Built-in Audio", UID: "builtin"},
+		{Name: "USB Audio CODEC", UID: "usb-codec"},
+	}
+	if got := recommendedAudioUID(devices); got != "usb-codec" {
+		t.Fatalf("recommendedAudioUID=%q", got)
+	}
+	if got := recommendedAudioUID(nil); got != "" {
+		t.Fatalf("empty recommendation=%q", got)
 	}
 }

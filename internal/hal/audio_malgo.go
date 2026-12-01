@@ -70,50 +70,78 @@ func (e *MalgoAudioEngine) ensureContextLocked() error {
 	return nil
 }
 
-// ListAudioDevices returns human-readable lines for available capture and playback devices (with UID).
-func ListAudioDevices() ([]string, error) {
+// ListAudioDeviceOptions returns structured capture and playback device choices.
+func ListAudioDeviceOptions() ([]AudioDeviceOption, []AudioDeviceOption, error) {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	if err != nil {
-		return nil, fmt.Errorf("init malgo context: %w", err)
+		return nil, nil, fmt.Errorf("init malgo context: %w", err)
 	}
 	defer func() {
 		_ = ctx.Uninit()
 		ctx.Free()
 	}()
 
-	var lines []string
-	for _, entry := range []struct {
-		label string
-		dtype malgo.DeviceType
-	}{
-		{"CAPTURE ", malgo.Capture},
-		{"PLAYBACK", malgo.Playback},
-	} {
-		infos, err := ctx.Devices(entry.dtype)
+	list := func(dtype malgo.DeviceType) ([]AudioDeviceOption, error) {
+		infos, err := ctx.Devices(dtype)
 		if err != nil {
 			return nil, err
 		}
-		for i, info := range infos {
+		out := make([]AudioDeviceOption, 0, len(infos))
+		for _, info := range infos {
+			out = append(out, AudioDeviceOption{
+				Name: info.Name(), UID: decodeDeviceUID(info.ID), Default: info.IsDefault != 0,
+			})
+		}
+		return out, nil
+	}
+	capture, err := list(malgo.Capture)
+	if err != nil {
+		return nil, nil, err
+	}
+	playback, err := list(malgo.Playback)
+	if err != nil {
+		return nil, nil, err
+	}
+	return capture, playback, nil
+}
+
+// ListAudioDevices returns human-readable lines for available capture and playback devices (with UID).
+func ListAudioDevices() ([]string, error) {
+	capture, playback, err := ListAudioDeviceOptions()
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for _, entry := range []struct {
+		label string
+		items []AudioDeviceOption
+	}{{"CAPTURE ", capture}, {"PLAYBACK", playback}} {
+		for i, item := range entry.items {
 			def := ""
-			if info.IsDefault != 0 {
+			if item.Default {
 				def = " [default]"
 			}
-			lines = append(lines, fmt.Sprintf("%s #%d: name=%q uid=%q%s",
-				entry.label, i, info.Name(), decodeDeviceUID(info.ID), def))
+			lines = append(lines, fmt.Sprintf("%s #%d: name=%q uid=%q%s", entry.label, i, item.Name, item.UID, def))
 		}
 	}
 	return lines, nil
 }
 
 func (e *MalgoAudioEngine) findDeviceIDLocked(devType malgo.DeviceType, nameOrUID string) (*malgo.DeviceID, error) {
-	if strings.TrimSpace(nameOrUID) == "" {
-		return nil, nil // system default
-	}
 	infos, err := e.ctx.Devices(devType)
 	if err != nil {
 		return nil, fmt.Errorf("enumerate audio devices: %w", err)
 	}
-	needle := strings.ToLower(nameOrUID)
+	if IsAutoDevice(nameOrUID) {
+		for _, info := range infos {
+			if IsLikelyUSBAudio(info.Name()) {
+				id := info.ID
+				return &id, nil
+			}
+		}
+		return nil, fmt.Errorf("未检测到 USB 电台声卡，请连接电台 USB 线")
+	}
+	needle := strings.ToLower(strings.TrimSpace(nameOrUID))
 	// Prefer UID match first (supports both decoded CoreAudio UID like "140000" and raw hex ID).
 	for _, info := range infos {
 		uid := strings.ToLower(decodeDeviceUID(info.ID))
@@ -125,6 +153,15 @@ func (e *MalgoAudioEngine) findDeviceIDLocked(devType malgo.DeviceType, nameOrUI
 	}
 	for _, info := range infos {
 		if strings.Contains(strings.ToLower(info.Name()), needle) {
+			id := info.ID
+			return &id, nil
+		}
+	}
+	// Older versions saved the ALSA card name. Depending on the Pi/PipeWire
+	// setup, miniaudio may expose the same radio under a different name, so
+	// fall back to the first ICOM-style USB audio endpoint.
+	for _, info := range infos {
+		if IsLikelyUSBAudio(info.Name()) {
 			id := info.ID
 			return &id, nil
 		}

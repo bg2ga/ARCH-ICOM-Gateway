@@ -20,15 +20,15 @@
     "tx_enabled": false
   },
   "serial": {
-    "driver": "mock",
-    "device": "",
+    "driver": "real",
+    "device": "auto",
     "baud_rate": 115200,
     "reconnect_interval_ms": 2000
   },
   "audio": {
-    "driver": "mock",
-    "capture_device": "USB Audio CODEC",
-    "playback_device": "USB Audio CODEC"
+    "driver": "malgo",
+    "capture_device": "auto",
+    "playback_device": "auto"
   },
   "log_level": "info"
 }

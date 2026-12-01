@@ -40,6 +40,9 @@ type Options struct {
 type Server struct {
 	mu               sync.Mutex
 	metricsMu        sync.Mutex
+	hardwareMu       sync.Mutex
+	hardwareAt       time.Time
+	hardwareCache    HardwareInfo
 	lastCPUTotal     uint64
 	lastCPUIdle      uint64
 	lastNetRx        uint64
@@ -224,11 +227,30 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "首次设置窗口已失效，请刷新页面后重试")
 		return
 	}
+	s.mu.Lock()
+	current := *s.cfg
+	s.mu.Unlock()
+	next := current
+	next.Auth.Username = strings.TrimSpace(req.Username)
+	next.Auth.Password = req.Password
+	if err := next.Validate(); err != nil {
+		writeErr(w, http.StatusBadRequest, "首次设置的密码必须同时适用于网关连接："+err.Error())
+		return
+	}
+	if err := saveBridgeConfig(s.bridgeConfigPath, &next); err != nil {
+		writeErr(w, http.StatusInternalServerError, "保存网关连接密码失败："+err.Error())
+		return
+	}
 	token, sess, err := s.auth.Setup(req.Username, req.Password, clientIP(r))
 	if err != nil {
+		_ = saveBridgeConfig(s.bridgeConfigPath, &current)
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.mu.Lock()
+	s.cfg = &next
+	s.mu.Unlock()
+	s.bridge.SetGatewayCredentials(next.Auth.Username, next.Auth.Password)
 	s.auth.SetCookie(w, r, token)
 	s.clearSetupCookie(w, r)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "username": sess.Username, "csrf": sess.CSRF})
@@ -367,6 +389,11 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		next.Audio.CaptureDevice = strings.TrimSpace(req.CaptureDevice)
 		next.Audio.PlaybackDevice = strings.TrimSpace(req.PlaybackDevice)
 		next.Audio.JitterBufferMs = req.JitterBufferMs
+		if next.Serial.Driver == "mock" {
+			next.Audio.Driver = "mock"
+			next.Audio.CaptureDevice = ""
+			next.Audio.PlaybackDevice = ""
+		}
 		next.LogLevel = strings.TrimSpace(req.LogLevel)
 		if next.BindAddr == "" {
 			next.BindAddr = "0.0.0.0"

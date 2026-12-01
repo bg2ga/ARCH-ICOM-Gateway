@@ -48,6 +48,8 @@ type controlServer struct {
 	conn     *net.UDPConn
 	localSID [4]byte
 	guid     [16]byte
+	authUser string
+	authPass string
 
 	civPortFn   func() uint16
 	audioPortFn func() uint16
@@ -80,6 +82,8 @@ func newControlServer(
 	return &controlServer{
 		cfg:            cfg,
 		logger:         logger.With("port", "control"),
+		authUser:       cfg.Auth.Username,
+		authPass:       cfg.Auth.Password,
 		conn:           conn,
 		localSID:       protocol.MakeSID(localIP, lport),
 		guid:           protocol.MakeMACGUID(cfg.MACBytes()),
@@ -91,6 +95,13 @@ func newControlServer(
 		sessionTimings: timings,
 		clients:        make(map[string]*controlClient),
 	}
+}
+
+func (s *controlServer) setGatewayCredentials(username, password string) {
+	s.mu.Lock()
+	s.authUser = username
+	s.authPass = password
+	s.mu.Unlock()
 }
 
 func (s *controlServer) activeClientInfo() (connected bool, name string, ip string) {
@@ -233,8 +244,12 @@ func (s *controlServer) handleLogin(c *controlClient, pkt []byte) {
 		return
 	}
 
-	wantUser := protocol.EncodePasscode(s.cfg.Auth.Username)
-	wantPass := protocol.EncodePasscode(s.cfg.Auth.Password)
+	s.mu.Lock()
+	username := s.authUser
+	password := s.authPass
+	s.mu.Unlock()
+	wantUser := protocol.EncodePasscode(username)
+	wantPass := protocol.EncodePasscode(password)
 	userOK := subtle.ConstantTimeCompare(req.Username[:], wantUser[:]) == 1
 	passOK := subtle.ConstantTimeCompare(req.Password[:], wantPass[:]) == 1
 	allowed := userOK && passOK

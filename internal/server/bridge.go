@@ -184,6 +184,13 @@ func (b *Bridge) PowerOff() error {
 	return err
 }
 
+// SetGatewayCredentials updates the RS-BA1 login used by the running control server.
+func (b *Bridge) SetGatewayCredentials(username, password string) {
+	if b.ctrl != nil {
+		b.ctrl.setGatewayCredentials(username, password)
+	}
+}
+
 func (b *Bridge) Shim() *civ.MK2Shim { return b.shim }
 
 func (b *Bridge) ControlAddr() *net.UDPAddr { return b.ctrlConn.LocalAddr().(*net.UDPAddr) }

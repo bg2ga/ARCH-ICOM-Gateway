@@ -23,8 +23,9 @@ SOFTWARE.
 -------------------------------------------------------------------------------
 Third-party notice
 
-This repository contains no vendored third-party source. Go modules fetched at
-build time keep their own licenses:
+This repository contains the compiled Ant Design v4.24.16 CSS distribution
+(antd.min.css) under the MIT License, Copyright (c) Ant Design contributors.
+Go modules fetched at build time keep their own licenses:
   github.com/gen2brain/malgo   Unlicense (bundles miniaudio)
   go.bug.st/serial             BSD-3-Clause
   golang.org/x/sys             BSD-3-Clause

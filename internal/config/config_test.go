@@ -43,3 +43,44 @@ func TestValidateMK2Profile(t *testing.T) {
 		t.Fatalf("valid MK2 profile rejected: %v", err)
 	}
 }
+func TestDefaultUsesRealRadioAndAutoDevices(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Auth.Username = "user"
+	cfg.Auth.Password = "pass1234"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("default config rejected: %v", err)
+	}
+	if cfg.Serial.Driver != "real" || cfg.Serial.Device != "auto" {
+		t.Fatalf("unexpected default serial: %+v", cfg.Serial)
+	}
+	if cfg.Audio.Driver != "malgo" || cfg.Audio.CaptureDevice != "auto" || cfg.Audio.PlaybackDevice != "auto" {
+		t.Fatalf("unexpected default audio: %+v", cfg.Audio)
+	}
+}
+
+func TestMockSerialForcesMockAudio(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Auth.Username = "user"
+	cfg.Auth.Password = "pass1234"
+	cfg.Serial.Driver = "mock"
+	cfg.Audio.Driver = "malgo"
+	cfg.Audio.CaptureDevice = "device"
+	cfg.Audio.PlaybackDevice = "device"
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Audio.Driver != "mock" || cfg.Audio.CaptureDevice != "" || cfg.Audio.PlaybackDevice != "" {
+		t.Fatalf("mock serial did not force mock audio: %+v", cfg.Audio)
+	}
+}
+
+func TestRealSerialRejectsMockAudio(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Auth.Username = "user"
+	cfg.Auth.Password = "pass1234"
+	cfg.Serial.Driver = "real"
+	cfg.Audio.Driver = "mock"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("real serial with mock audio was accepted")
+	}
+}

@@ -79,14 +79,15 @@ func DefaultConfig() *Config {
 			TXEnabled:         false,
 		},
 		Serial: SerialConfig{
-			Driver:              "mock",
+			Driver:              "real",
+			Device:              "auto",
 			BaudRate:            115200,
 			ReconnectIntervalMs: 2000,
 		},
 		Audio: AudioConfig{
-			Driver:         "mock",
-			CaptureDevice:  "USB Audio CODEC",
-			PlaybackDevice: "USB Audio CODEC",
+			Driver:         "malgo",
+			CaptureDevice:  "auto",
+			PlaybackDevice: "auto",
 			JitterBufferMs: 60,
 		},
 		LogLevel: "info",
@@ -180,8 +181,9 @@ func (c *Config) Validate() error {
 	}
 	switch c.Serial.Driver {
 	case "real":
-		if strings.TrimSpace(c.Serial.Device) == "" {
-			return errors.New("serial.device must be set when serial.driver is real")
+		c.Serial.Device = strings.TrimSpace(c.Serial.Device)
+		if c.Serial.Device == "" {
+			c.Serial.Device = "auto"
 		}
 	case "mock":
 	default:
@@ -198,8 +200,23 @@ func (c *Config) Validate() error {
 	default:
 		return fmt.Errorf("invalid audio.driver %q (want malgo, mock or none)", c.Audio.Driver)
 	}
-	if c.Audio.Driver == "malgo" && (strings.TrimSpace(c.Audio.CaptureDevice) == "" || strings.TrimSpace(c.Audio.PlaybackDevice) == "") {
-		return errors.New("capture_device and playback_device are required when audio.driver is malgo")
+	if c.Serial.Driver == "mock" {
+		c.Audio.Driver = "mock"
+		c.Audio.CaptureDevice = ""
+		c.Audio.PlaybackDevice = ""
+	}
+	if c.Serial.Driver == "real" && c.Audio.Driver == "mock" {
+		return errors.New("audio.driver=mock requires serial.driver=mock")
+	}
+	if c.Audio.Driver == "malgo" {
+		c.Audio.CaptureDevice = strings.TrimSpace(c.Audio.CaptureDevice)
+		c.Audio.PlaybackDevice = strings.TrimSpace(c.Audio.PlaybackDevice)
+		if c.Audio.CaptureDevice == "" {
+			c.Audio.CaptureDevice = "auto"
+		}
+		if c.Audio.PlaybackDevice == "" {
+			c.Audio.PlaybackDevice = "auto"
+		}
 	}
 	if c.Audio.JitterBufferMs <= 0 {
 		c.Audio.JitterBufferMs = 60

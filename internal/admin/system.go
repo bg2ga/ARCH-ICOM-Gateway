@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"ic7300-lan-bridge/internal/hal"
 	"ic7300-lan-bridge/internal/server"
 )
 
@@ -65,12 +66,22 @@ type DetectedRadioInfo struct {
 	Message    string `json:"message"`
 }
 
+type HardwareInfo struct {
+	SerialDevices       []string                `json:"serial_devices"`
+	CaptureDevices      []hal.AudioDeviceOption `json:"capture_devices"`
+	PlaybackDevices     []hal.AudioDeviceOption `json:"playback_devices"`
+	RecommendedSerial   string                  `json:"recommended_serial"`
+	RecommendedCapture  string                  `json:"recommended_capture"`
+	RecommendedPlayback string                  `json:"recommended_playback"`
+}
+
 type GatewayStatus struct {
 	System         SystemInfo            `json:"system"`
 	Network        []InterfaceInfo       `json:"network"`
 	Wifi           []WifiNetwork         `json:"wifi"`
 	Devices        []DeviceInfo          `json:"devices"`
 	DetectedRadio  DetectedRadioInfo     `json:"detected_radio"`
+	Hardware       HardwareInfo          `json:"hardware"`
 	Bridge         server.StatusSnapshot `json:"bridge"`
 	Service        string                `json:"service"`
 	SerialDriver   string                `json:"serial_driver"`
@@ -113,6 +124,7 @@ func (s *Server) collectStatus() GatewayStatus {
 		Wifi:           scanWifi(false),
 		Devices:        collectDevices(),
 		DetectedRadio:  detectRadioUSB(),
+		Hardware:       s.hardwareSnapshot(),
 		Bridge:         bridgeStatus,
 		Service:        serviceState(s.serviceName),
 		SerialDriver:   cfg.Serial.Driver,
@@ -125,6 +137,43 @@ func (s *Server) collectStatus() GatewayStatus {
 			Audio:   int(cfg.AudioPort),
 		},
 	}
+}
+
+func (s *Server) hardwareSnapshot() HardwareInfo {
+	s.hardwareMu.Lock()
+	defer s.hardwareMu.Unlock()
+	if time.Since(s.hardwareAt) < 2*time.Second {
+		return s.hardwareCache
+	}
+	serial := hal.DiscoverSerialDevices()
+	capture, playback, _ := hal.ListAudioDeviceOptions()
+	hw := HardwareInfo{
+		SerialDevices:       serial,
+		CaptureDevices:      capture,
+		PlaybackDevices:     playback,
+		RecommendedSerial:   firstOrEmpty(serial),
+		RecommendedCapture:  recommendedAudioUID(capture),
+		RecommendedPlayback: recommendedAudioUID(playback),
+	}
+	s.hardwareCache = hw
+	s.hardwareAt = time.Now()
+	return hw
+}
+
+func recommendedAudioUID(devices []hal.AudioDeviceOption) string {
+	for _, d := range devices {
+		if hal.IsLikelyUSBAudio(d.Name) {
+			return d.UID
+		}
+	}
+	return ""
+}
+
+func firstOrEmpty(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return values[0]
 }
 
 func (s *Server) collectSystemInfo() SystemInfo {
@@ -299,12 +348,9 @@ func udevProperties(device string) map[string]string {
 
 func detectRadioUSB() DetectedRadioInfo {
 	info := DetectedRadioInfo{}
-	serials := []string{}
-	for _, pattern := range []string{"/dev/ttyUSB*", "/dev/ttyACM*"} {
-		paths, _ := filepath.Glob(pattern)
-		serials = append(serials, paths...)
-	}
-	audio := strings.Contains(readText("/proc/asound/cards"), "USB-Audio") && strings.Contains(readText("/proc/asound/cards"), "CODEC")
+	serials := hal.DiscoverSerialDevices()
+	audioCards := readText("/proc/asound/cards")
+	audio := strings.Contains(audioCards, "USB-Audio") && strings.Contains(audioCards, "CODEC")
 	if len(serials) > 0 {
 		info.Present = true
 		info.Device = serials[0]

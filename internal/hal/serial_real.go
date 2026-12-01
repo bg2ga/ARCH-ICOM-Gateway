@@ -36,6 +36,10 @@ func (s *RealSerialPort) Open(ctx context.Context) error {
 	if s.port != nil {
 		return nil
 	}
+	device := resolveSerialDevice(s.device)
+	if device == "" {
+		return fmt.Errorf("未检测到 USB 电台串口，请连接电台 USB 线")
+	}
 	mode := &serial.Mode{
 		BaudRate: s.baudRate,
 		DataBits: 8,
@@ -45,9 +49,9 @@ func (s *RealSerialPort) Open(ctx context.Context) error {
 		// Unix kernels still raise both for a few ms during open(), so the radio menus must stay OFF.
 		InitialStatusBits: &serial.ModemOutputBits{RTS: false, DTR: false},
 	}
-	p, err := serial.Open(s.device, mode)
+	p, err := serial.Open(device, mode)
 	if err != nil {
-		return fmt.Errorf("open serial %s @ %d: %w", s.device, s.baudRate, err)
+		return fmt.Errorf("open serial %s @ %d: %w", device, s.baudRate, err)
 	}
 	s.port = p
 	s.online.Store(true)

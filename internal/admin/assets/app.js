@@ -49,6 +49,89 @@ function applyRadioProfile(keepValues = false) {
   if (hint) hint.textContent = `${id}：客户端 CI-V ${$('emulated-civ').value}，电台 CI-V ${$('real-civ').value}，串口 ${$('serial-baud').value} bps。请按设备说明书核对连接参数。`;
   $('applyDetectedModel')?.classList.add('hidden');
 }
+
+
+function hardwareData() {
+  return statusData?.hardware || {};
+}
+
+function hardwareDetected() {
+  return statusData?.detected_radio || {};
+}
+
+function setSelectOptions(sel, items, autoLabel, current) {
+  if (!sel) return;
+  sel.innerHTML = `<option value="auto">${esc(autoLabel)}</option>` +
+    items.map(item => `<option value="${esc(item.uid || item)}">${esc(item.name || item.uid || item)}</option>`).join('');
+  if (current && [...sel.options].some(o => o.value === current)) sel.value = current;
+  else sel.value = 'auto';
+}
+
+function syncHardwareSelectors() {
+  const hw = hardwareData();
+  const detected = hardwareDetected();
+  const serialSel = $('serial-device');
+  if (serialSel) {
+    const current = serialSel.value;
+    const detectedDevice = detected.device || hw.recommended_serial || '';
+    setSelectOptions(serialSel, hw.serial_devices || [], detectedDevice ? `自动识别（${detectedDevice}）` : '自动识别（未连接电台）', current);
+    if (detectedDevice && serialSel.value === 'auto') serialSel.dataset.detected = detectedDevice;
+  }
+  const capture = $('capture-device');
+  const playback = $('playback-device');
+  setSelectOptions(capture, hw.capture_devices || [], '自动识别 USB 录音设备', capture?.value);
+  setSelectOptions(playback, hw.playback_devices || [], '自动识别 USB 播放设备', playback?.value);
+  if (hw.recommended_capture && capture?.value === 'auto') capture.dataset.detected = hw.recommended_capture;
+  if (hw.recommended_playback && playback?.value === 'auto') playback.dataset.detected = hw.recommended_playback;
+}
+
+function syncHardwareMode() {
+  const serial = $('serial-driver');
+  const audio = $('audio-driver');
+  if (!serial || !audio) return;
+  const mock = serial.value === 'mock';
+  if (mock) {
+    audio.innerHTML = '<option value="mock">模拟音频（自动）</option>';
+    audio.value = 'mock';
+    audio.disabled = true;
+    for (const id of ['capture-device', 'playback-device']) {
+      const el = $(id);
+      if (el) { el.innerHTML = '<option value="">模拟音频（自动）</option>'; el.value = ''; el.disabled = true; }
+    }
+  } else {
+    audio.disabled = false;
+    audio.innerHTML = '<option value="malgo">真实 USB 声卡（自动识别）</option><option value="none">关闭音频</option><option value="mock" hidden>模拟音频</option>';
+    if (!['malgo', 'none'].includes(audio.value)) audio.value = 'malgo';
+    for (const id of ['capture-device', 'playback-device']) {
+      const el = $(id);
+      if (el) el.disabled = audio.value !== 'malgo';
+    }
+    syncHardwareSelectors();
+  }
+  const detected = hardwareDetected();
+  const hint = $('hardwareHint');
+  const message = $('hardwareMessage');
+  if (hint) {
+    if (mock) hint.textContent = '模拟电台模式';
+    else if (detected.present) hint.textContent = `${detected.model || 'USB 电台'} · ${detected.device || '接口已检测'}`;
+    else hint.textContent = '未连接电台';
+  }
+  if (message) {
+    if (mock) message.textContent = '当前为模拟电台和模拟音频，仅用于测试；切换回真实 USB 电台后会自动检测串口和 USB 声卡。';
+    else if (detected.present) message.textContent = `已检测到真实 USB 电台：${detected.device || '串口接口'}${detected.audio ? '，USB 声卡已连接' : '，尚未检测到 USB 声卡'}`;
+    else message.textContent = '当前未连接真实电台。插入电台 USB 线后会自动检测；不会默认进入模拟电台。';
+  }
+}
+
+$('serial-driver')?.addEventListener('change', syncHardwareMode);
+$('audio-driver')?.addEventListener('change', () => {
+  syncHardwareMode();
+  for (const id of ['capture-device', 'playback-device']) {
+    const el = $(id);
+    if (el) el.disabled = $('audio-driver').value !== 'malgo';
+  }
+});
+
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function api(path, options = {}) {
@@ -110,7 +193,15 @@ function showApp(username) {
   setTimeout(checkForUpdate, 800);
 }
 
+async function loadPublicVersion() {
+  try {
+    const st = await api('/api/update/status');
+    setVersionLabels(st.version || st.installed);
+  } catch (_) {}
+}
+
 async function boot() {
+  await loadPublicVersion();
   try {
     const session = await api('/api/session');
     if (session.authenticated) {
@@ -240,7 +331,7 @@ function renderStatus(data) {
   $('ovService').textContent = serviceOK ? 'ONLINE' : String(data.service || 'UNKNOWN').toUpperCase();
   $('ovServiceSub').textContent = `${s.hostname || ''} · ${s.model || ''}`;
   $('ovFreq').textContent = formatFreq(b.freq_hz);
-  $('ovRadio').textContent = simulation ? `${b.model || 'ICOM'} · 安全模拟` : (b.radio_powered_on ? `${b.model || 'ICOM'} · 已开机` : `${b.model || 'ICOM'} · 未响应`);
+  $('ovRadio').textContent = simulation ? `${b.model || 'ICOM'} · 安全模拟` : (!(data.detected_radio?.present) && !b.serial_online ? '未连接电台' : (b.radio_powered_on ? `${b.model || 'ICOM'} · 已开机` : `${b.model || 'ICOM'} · 未响应`));
   $('ovClient').textContent = b.client_connected ? (b.client_name || '已连接') : '等待连接';
   $('ovClientSub').textContent = b.client_connected ? (b.client_ip || '操作端在线') : '没有操作端';
   $('ovFPS').textContent = `${Number(b.out_fps || 0).toFixed(1)} FPS`;
@@ -280,8 +371,10 @@ function renderStatus(data) {
   $('deviceList').innerHTML = devices.length ? devices.map(d => `<div class="device-card"><b>${esc(d.name)}</b><span>${esc(d.kind)} · ${esc(d.detail)}</span></div>`).join('') : '<div class="muted tiny">未检测到 USB 串口或音频设备。</div>';
   renderNetwork(data);
   renderWifi(data);
+  syncHardwareSelectors();
+  syncHardwareMode();
   $('hostnameInput').value = s.hostname || '';
-  if ($('aboutVersion')) $('aboutVersion').textContent = 'v' + (data.app_version || '—');
+  setVersionLabels(data.app_version);
   $('healthBadge').className = `badge ${Number(s.cpu_temp_c || 0) > 75 ? '' : 'ok'}`;
   $('radioBadge').className = `badge ${b.tx_enabled ? '' : 'ok'}`;
   const selectedModel = $('emulated-model')?.value;
@@ -356,11 +449,13 @@ function fillGatewayForm(c) {
     'audio-driver':'audio_driver','capture-device':'capture_device','playback-device':'playback_device',
     'jitter-ms':'jitter_buffer_ms','log-level':'log_level'
   };
+  syncHardwareSelectors();
   Object.entries(map).forEach(([id,key]) => { if ($(id) && c[key] !== undefined) $(id).value = c[key]; });
   $('enable-mk2-shim').checked = !!c.enable_mk2_shim;
   $('tx-enabled').checked = !!c.tx_enabled;
   $('confirm-tx').checked = false;
   if (!$('emulated-model').value && c.emulated_model) $('emulated-model').value = c.emulated_model;
+  syncHardwareMode();
   applyRadioProfile(true);
 }
 
@@ -518,15 +613,50 @@ $('refreshLogsBtn').addEventListener('click', refreshLogs);
 $('logUnit').addEventListener('change', refreshLogs);
 
 let currentUpdateInfo = null;
+let updateInProgress = false;
+let updatePollTimer = null;
+let updateDismissedVersion = '';
+const activeUpdateStatuses = new Set(['running', 'downloading', 'verifying', 'extracting', 'installing', 'restarting']);
+const updateStages = {
+  downloading: [22, '正在下载更新包…'],
+  verifying: [45, '正在校验 SHA-256…'],
+  extracting: [60, '正在解压安装包…'],
+  installing: [78, '正在安装并重启网关服务…'],
+  restarting: [88, '正在重启网关服务…'],
+  success: [100, '更新完成，正在重新加载页面…'],
+  failed: [0, '更新失败'],
+  running: [18, '正在准备更新…'],
+  idle: [12, '等待更新任务启动…'],
+};
+
+function setVersionLabels(version) {
+  const label = version ? `v${version}` : 'v—';
+  for (const id of ['topVersion', 'loginVersion', 'aboutVersion']) {
+    const el = $(id);
+    if (el) el.textContent = label;
+  }
+}
 
 async function checkForUpdate(silent = true) {
+  if (updateInProgress) return;
   try {
     const info = await api('/api/update/check');
     currentUpdateInfo = info;
-    if ($('aboutVersion')) $('aboutVersion').textContent = `v${info.current || '—'}`;
+    setVersionLabels(info.current);
     if (info.update_available) {
+      const running = await api('/api/update/status').catch(() => null);
+      if (running && activeUpdateStatuses.has(String(running.status || ''))) {
+        updateInProgress = true;
+        showUpdateDialog(info, true);
+        const stage = updateStages[running.status] || [50, `正在更新：${running.status}`];
+        setUpdateProgress(stage[0], stage[1]);
+        startUpdateStatusPolling();
+        return;
+      }
+    }
+    if (info.update_available && info.latest !== updateDismissedVersion) {
       showUpdateDialog(info);
-    } else if (!silent) {
+    } else if (!silent && !info.update_available) {
       toast(`当前已是最新版本 v${info.current || ''}`);
     }
   } catch (err) {
@@ -534,49 +664,95 @@ async function checkForUpdate(silent = true) {
   }
 }
 
-function showUpdateDialog(info) {
+function showUpdateDialog(info, applying = false) {
   $('updateVersion').textContent = `v${info.latest}`;
   $('updateMeta').textContent = `当前 v${info.current} → 最新 v${info.latest}${info.size ? ' · ' + (info.size / 1024 / 1024).toFixed(1) + ' MB' : ''}`;
   $('updateNotes').textContent = info.notes || '本次更新没有附加说明。';
-  $('updateProgress').classList.add('hidden');
-  $('updateNow').disabled = false;
-  $('updateLater').disabled = false;
-  $('updateDialog').showModal();
+  if (!applying) {
+    $('updateProgress').classList.add('hidden');
+    $('updateProgressBar').style.width = '0%';
+    $('updateProgressPct').textContent = '0%';
+  }
+  $('updateNow').disabled = applying;
+  $('updateLater').disabled = applying;
+  $('updateLaterX').disabled = applying;
+  const dialog = $('updateDialog');
+  if (!dialog.open) dialog.showModal();
 }
 
-$('updateLater').addEventListener('click', () => $('updateDialog').close());
-$('updateLaterX').addEventListener('click', () => $('updateDialog').close());
+function setUpdateProgress(percent, text) {
+  const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+  $('updateProgress').classList.remove('hidden');
+  $('updateProgressBar').style.width = `${pct}%`;
+  $('updateProgressPct').textContent = `${pct}%`;
+  if (text) $('updateProgressText').textContent = text;
+}
+
+function updateFailed(message) {
+  updateInProgress = false;
+  clearInterval(updatePollTimer);
+  updatePollTimer = null;
+  setUpdateProgress(0, `更新失败：${message}`);
+  $('updateNow').disabled = false;
+  $('updateLater').disabled = false;
+  $('updateLaterX').disabled = false;
+}
+
+function startUpdateStatusPolling() {
+  clearInterval(updatePollTimer);
+  let offlineTicks = 0;
+  updatePollTimer = setInterval(async () => {
+    try {
+      const st = await api('/api/update/status');
+      offlineTicks = 0;
+      const status = String(st.status || 'running');
+      const stage = updateStages[status] || [50, `正在更新：${status}`];
+      const progressText = status === 'failed' && st.message ? `更新失败：${st.message}` : stage[1];
+      setUpdateProgress(stage[0], progressText);
+      if (status === 'success') {
+        clearInterval(updatePollTimer);
+        updatePollTimer = null;
+        setVersionLabels(st.installed || currentUpdateInfo?.latest);
+        setTimeout(() => location.reload(), 1400);
+      } else if (status === 'failed') {
+        updateFailed(st.message || '后台更新未完成');
+      }
+    } catch (_) {
+      offlineTicks++;
+      setUpdateProgress(85, '网关正在安装或重启，连接暂时中断，继续等待…');
+      if (offlineTicks >= 120) updateFailed('等待网关恢复超时，请手动刷新页面');
+    }
+  }, 1000);
+}
+
+$('updateLater').addEventListener('click', () => {
+  if (updateInProgress) return;
+  updateDismissedVersion = currentUpdateInfo?.latest || '';
+  $('updateDialog').close();
+});
+$('updateLaterX').addEventListener('click', () => {
+  if (updateInProgress) return;
+  updateDismissedVersion = currentUpdateInfo?.latest || '';
+  $('updateDialog').close();
+});
 $('updateNow').addEventListener('click', async () => {
-  if (!currentUpdateInfo || !currentUpdateInfo.update_available) return;
+  if (!currentUpdateInfo || !currentUpdateInfo.update_available || updateInProgress) return;
+  updateInProgress = true;
   $('updateNow').disabled = true;
   $('updateLater').disabled = true;
-  $('updateProgress').classList.remove('hidden');
-  $('updateProgressText').textContent = '正在启动后台更新，完成后页面会自动刷新…';
+  $('updateLaterX').disabled = true;
+  setUpdateProgress(8, '正在启动后台更新…');
   try {
     await api('/api/update/apply', {method:'POST', body:{}});
-    let elapsed = 0;
-    const timer = setInterval(async () => {
-      elapsed += 2;
-      try {
-        const health = await fetch('/healthz', {cache:'no-store'});
-        if (health.ok) {
-          clearInterval(timer);
-          location.reload();
-        }
-      } catch (_) {}
-      if (elapsed >= 90) {
-        clearInterval(timer);
-        $('updateProgressText').textContent = '更新仍在进行，请稍后手动刷新页面。';
-      }
-    }, 2000);
+    startUpdateStatusPolling();
   } catch (err) {
-    $('updateProgress').classList.add('hidden');
-    $('updateNow').disabled = false;
-    $('updateLater').disabled = false;
-    toast(err.message, 'error');
+    updateFailed(err.message);
   }
 });
-$('checkUpdateBtn').addEventListener('click', () => checkForUpdate(false));
+$('checkUpdateBtn').addEventListener('click', () => {
+  updateDismissedVersion = '';
+  checkForUpdate(false);
+});
 $('openLegalAbout').addEventListener('click', openLegal);
 
 boot();

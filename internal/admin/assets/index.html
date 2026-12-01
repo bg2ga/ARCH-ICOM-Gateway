@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#07131f">
+  <meta name="theme-color" content="#f5f7fa">
   <title>ARCH ICOM Gateway</title>
+  <link rel="stylesheet" href="/antd.min.css">
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -12,14 +13,14 @@
     <section class="login-card login-card-centered">
       <div class="login-brand">
         <div class="brand-mark">A</div>
-        <div><div class="eyebrow">ARCH CONTROL PLANE</div><strong>ICOM Gateway</strong></div>
+        <div class="brand-copy"><div class="eyebrow">ARCH CONTROL PLANE</div><div class="brand-name"><strong>ICOM Gateway</strong><span class="brand-version" id="loginVersion">v—</span></div></div>
       </div>
       <div id="loginPane">
         <div class="eyebrow login-kicker">SECURE CONSOLE</div>
         <h2>登录管理页</h2>
         <p class="muted">使用树莓派网关管理员账号登录。</p>
         <form id="loginForm" class="stack">
-          <label>用户名<input id="loginUser" autocomplete="username" value="admin" required></label>
+          <label>用户名<input type="text" id="loginUser" autocomplete="username" value="admin" required></label>
           <label>密码<input id="loginPass" type="password" autocomplete="current-password" required></label>
           <button class="btn primary wide" type="submit">进入控制台 <span>→</span></button>
           <div id="loginNotice" class="inline-success" role="status"></div>
@@ -29,9 +30,9 @@
       <div id="setupPane" class="hidden">
         <div class="eyebrow login-kicker">FIRST-TIME SETUP</div>
         <h2>设置初始管理密码</h2>
-        <p class="muted">首次安装需要设置管理密码。请在局域网或 VPN 内首次打开本页面时完成设置。</p>
+        <p class="muted">首次安装请设置 8–16 位管理密码。该密码会同时成为电台网关连接密码；以后可在“电台网关”中单独修改网关密码。首次设置仅允许从局域网或 VPN 内完成。</p>
         <form id="setupForm" class="stack">
-          <label>管理用户名<input id="setupUser" autocomplete="username" value="admin" required></label>
+          <label>管理用户名<input type="text" id="setupUser" autocomplete="username" value="admin" required></label>
           <label>新密码<input id="setupPass" type="password" autocomplete="new-password" minlength="8" required></label>
           <label>确认新密码<input id="setupPass2" type="password" autocomplete="new-password" minlength="8" required></label>
           <label class="legal-check"><input id="setupAgree" type="checkbox" required><span>我已阅读并同意 <button type="button" class="link-button" id="openLegalSetup">免责声明与安全使用条款</button></span></label>
@@ -48,7 +49,7 @@
     <header class="topbar">
       <div class="brand-lockup compact">
         <div class="brand-mark">A</div>
-        <div><div class="eyebrow">ARCH CONTROL PLANE</div><strong>ICOM Gateway</strong></div>
+        <div class="brand-copy"><div class="eyebrow">ARCH CONTROL PLANE</div><div class="brand-name"><strong>ICOM Gateway</strong><span class="brand-version" id="topVersion">v—</span></div></div>
       </div>
       <div class="topbar-status">
         <span class="status-dot" id="topDot"></span><span id="topState">读取状态…</span>
@@ -98,8 +99,8 @@
           <article class="panel"><div class="panel-head"><div><div class="eyebrow">INTERFACES</div><h3>网络接口</h3></div></div><div id="interfaceList" class="interface-list"></div></article>
           <article class="panel"><div class="panel-head"><div><div class="eyebrow">EDIT CONNECTION</div><h3>编辑连接</h3></div></div><form id="networkForm" class="form-grid">
             <label>接口<select id="netInterface"></select></label><label>模式<select id="netMethod"><option value="auto">自动 DHCP</option><option value="static">静态 IPv4</option></select></label>
-            <label>IPv4 地址<input id="netAddress" placeholder="192.168.1.100"></label><label>前缀<input id="netPrefix" type="number" min="1" max="32" value="24"></label>
-            <label>网关<input id="netGateway" placeholder="192.168.7.1"></label><label>DNS<input id="netDNS" placeholder="192.168.7.1, 223.5.5.5"></label>
+            <label>IPv4 地址<input type="text" id="netAddress" placeholder="192.168.1.100"></label><label>前缀<input id="netPrefix" type="number" min="1" max="32" value="24"></label>
+            <label>网关<input type="text" id="netGateway" placeholder="192.168.7.1"></label><label>DNS<input type="text" id="netDNS" placeholder="192.168.7.1, 223.5.5.5"></label>
             <div class="form-actions"><button class="btn primary" type="submit">应用网络配置</button></div>
             <p class="warning">修改正在使用的接口会短暂断开连接。建议先通过有线网络访问管理页，并保存当前地址。</p>
           </form></article>
@@ -118,18 +119,18 @@
         <div class="page-title"><div><div class="eyebrow">ICOM GATEWAY</div><h2>电台网关配置</h2><p>配置 USB 串口、音频设备、UDP 端口和 CI-V 参数。保存后服务会自动重启。</p></div></div>
         <form id="gatewayForm">
           <article class="panel"><div class="panel-head"><div><div class="eyebrow">PORTS & ACCESS</div><h3>监听与登录</h3></div></div><div class="form-grid four">
-            <label>监听地址<input id="bridge-bind" value="0.0.0.0"></label><label>控制端口<input id="control-port" type="number" value="50001"></label><label>CI-V 端口<input id="serial-port" type="number" value="50002"></label><label>音频端口<input id="audio-port" type="number" value="50003"></label>
-            <label>网关用户名<input id="auth-username"></label><label>网关密码<input id="auth-password" type="text" minlength="1" maxlength="16" autocomplete="off" placeholder="留空保持不变"></label>
+            <label>监听地址<input type="text" id="bridge-bind" value="0.0.0.0"></label><label>控制端口<input id="control-port" type="number" value="50001"></label><label>CI-V 端口<input id="serial-port" type="number" value="50002"></label><label>音频端口<input id="audio-port" type="number" value="50003"></label>
+            <label>网关用户名<input type="text" id="auth-username"></label><label>网关密码<input id="auth-password" type="text" minlength="1" maxlength="16" autocomplete="off" placeholder="留空保持不变"></label>
           </div></article>
           <article class="panel"><div class="panel-head"><div><div class="eyebrow">CI-V / MODEL</div><h3>电台参数</h3></div></div><div class="form-grid four">
-            <label>电台型号<select id="emulated-model"><option value="" disabled selected>请选择电台型号</option><option value="IC-705">IC-705</option><option value="IC-7100">IC-7100</option><option value="IC-7200">IC-7200</option><option value="IC-7300">IC-7300</option><option value="IC-7300MK2">IC-7300MK2</option><option value="IC-7410">IC-7410</option><option value="IC-7600">IC-7600</option><option value="IC-7610">IC-7610</option><option value="IC-7700">IC-7700</option><option value="IC-7760">IC-7760</option><option value="IC-7800">IC-7800</option><option value="IC-7850">IC-7850</option><option value="IC-7851">IC-7851</option><option value="IC-905">IC-905</option><option value="IC-9100">IC-9100</option><option value="IC-9700">IC-9700</option></select></label><label>客户端 CI-V<input id="emulated-civ" value="0x94"></label><label>电台 CI-V<input id="real-civ" value="0x94"></label><label>MAC 地址<input id="mac-address"></label>
-            <label>连接类型<input id="connection-type" value="FTTH"></label><label>CI-V 波特率<input id="baud-rate" type="number" value="115200"></label><label>频谱模式<select id="spectrum-mode"><option value="reassemble">重组 / 平滑</option><option value="passthrough">直接转发</option></select></label><label>频谱插值 FPS<input id="spectrum-fps" type="number" min="0" max="60" value="30"></label>
+            <label>电台型号<select id="emulated-model"><option value="" disabled selected>请选择电台型号</option><option value="IC-705">IC-705</option><option value="IC-7100">IC-7100</option><option value="IC-7200">IC-7200</option><option value="IC-7300">IC-7300</option><option value="IC-7300MK2">IC-7300MK2</option><option value="IC-7410">IC-7410</option><option value="IC-7600">IC-7600</option><option value="IC-7610">IC-7610</option><option value="IC-7700">IC-7700</option><option value="IC-7760">IC-7760</option><option value="IC-7800">IC-7800</option><option value="IC-7850">IC-7850</option><option value="IC-7851">IC-7851</option><option value="IC-905">IC-905</option><option value="IC-9100">IC-9100</option><option value="IC-9700">IC-9700</option></select></label><label>客户端 CI-V<input type="text" id="emulated-civ" value="0x94" readonly></label><label>电台 CI-V<input type="text" id="real-civ" value="0x94" readonly></label><label>MAC 地址<input type="text" id="mac-address" readonly></label>
+            <label>连接类型<input type="text" id="connection-type" value="FTTH" readonly></label><label>CI-V 波特率<input id="baud-rate" type="number" value="115200" readonly></label><label>频谱模式<select id="spectrum-mode"><option value="reassemble">重组 / 平滑</option><option value="passthrough">直接转发</option></select></label><label>频谱插值 FPS<input id="spectrum-fps" type="number" min="0" max="60" value="30"></label>
           </div><p class="model-note"><span id="modelHintText">请选择实际电台型号，系统会填入对应的 CI-V 地址和常用串口参数。</span> <button type="button" class="link-button hidden" id="applyDetectedModel">应用检测到的型号</button></p><input id="enable-mk2-shim" type="checkbox" hidden></article>
           <article class="panel"><div class="panel-head"><div><div class="eyebrow">USB AUDIO</div><h3>USB 串口与声卡</h3></div></div><div class="form-grid four">
-            <label>串口驱动<select id="serial-driver"><option value="real">真实 USB 串口</option><option value="mock">模拟电台</option></select></label><label>串口设备<input id="serial-device" value="/dev/ttyUSB0"></label><label>串口波特率<input id="serial-baud" type="number" value="115200"></label><label>重连间隔 ms<input id="reconnect-ms" type="number" value="2000"></label>
-            <label>音频驱动<select id="audio-driver"><option value="malgo">ALSA / miniaudio</option><option value="none">关闭音频</option><option value="mock">模拟音频</option></select></label><label>录音设备<input id="capture-device" value="USB Audio CODEC"></label><label>播放设备<input id="playback-device" value="USB Audio CODEC"></label><label>抖动缓冲 ms<input id="jitter-ms" type="number" value="60"></label>
-            <label>日志级别<select id="log-level"><option value="info">info</option><option value="debug">debug</option><option value="warn">warn</option><option value="error">error</option></select></label>
-          </div><p class="warning">切换真实串口前，请在电台设置里关闭 USB SEND 与 USB Keying (CW/RTTY)，将 CI-V USB Port 设为 Unlink from [REMOTE]，并把 CI-V USB Baud Rate 设为与上方串口波特率一致。不同机型的菜单名称可能不同，请以实际菜单为准；否则串口打开瞬间可能误触发发射。</p></article>
+            <label>串口驱动<select id="serial-driver"><option value="real" selected>真实 USB 电台（默认自动识别）</option><option value="mock">模拟电台（仅测试）</option></select></label><label>串口设备<select id="serial-device"><option value="auto">自动识别（未连接电台）</option></select></label><label>串口波特率<input id="serial-baud" type="number" value="115200" readonly></label><label>连接状态<span id="hardwareHint" class="muted tiny">正在检测电台…</span></label>
+            <label>音频驱动<select id="audio-driver"><option value="malgo" selected>真实 USB 声卡（自动识别）</option><option value="none">关闭音频</option><option value="mock" hidden>模拟音频</option></select></label><label>录音设备<select id="capture-device"><option value="auto">自动识别 USB 录音设备</option></select></label><label>播放设备<select id="playback-device"><option value="auto">自动识别 USB 播放设备</option></select></label><label>日志级别<select id="log-level"><option value="info">info</option><option value="debug">debug</option><option value="warn">warn</option><option value="error">error</option></select></label>
+            <input id="reconnect-ms" type="number" value="2000" hidden><input id="jitter-ms" type="number" value="60" hidden>
+          </div><p id="hardwareMessage" class="muted tiny">选择“真实 USB 电台”时，串口和 USB 声卡会自动识别；只有选择“模拟电台（仅测试）”才会启用模拟音频。</p><p class="warning">切换真实串口前，请先在电台设置里关闭 USB SEND 与 USB Keying (CW/RTTY)，将 CI-V USB Port 设为 Unlink from [REMOTE]，并把 CI-V USB Baud Rate 设为与上方串口波特率一致。不同机型的菜单名称可能不同，请以实际菜单为准；否则串口打开瞬间可能误触发发射。</p></article>
           <article class="panel danger-panel"><div class="panel-head"><div><div class="eyebrow">TX SAFETY</div><h3>发射许可</h3></div><label class="switch"><input id="tx-enabled" type="checkbox"><span></span></label></div><p class="warning">默认只读。开启发射前必须使用假负载、最低功率并在电台本机打开 TX Time-out Timer。程序崩溃、USB 断线或网络中断时，软件无法保证停止指令送达电台。</p><label class="check-row"><input id="confirm-tx" type="checkbox"> 我确认已采取假负载、最低功率、TOT 和人工值守措施</label></article>
           <div class="save-bar"><span id="saveHint">修改后保存并重启网关。</span><button class="btn primary" type="submit">保存网关配置</button></div>
         </form>
@@ -137,8 +138,8 @@
 
       <section id="view-system" class="view">
         <div class="page-title"><div><div class="eyebrow">SYSTEM</div><h2>系统维护</h2><p>主机名、服务重启和树莓派电源操作。</p></div></div>
-        <div class="two-col"><article class="panel"><div class="panel-head"><div><div class="eyebrow">IDENTITY</div><h3>主机名</h3></div></div><form id="hostnameForm" class="inline-form"><input id="hostnameInput" placeholder="ARCH"><button class="btn primary" type="submit">保存主机名</button></form><p class="muted">保存后 mDNS 地址通常会在几秒内更新为 <code>主机名.local</code>。</p></article><article class="panel"><div class="panel-head"><div><div class="eyebrow">SERVICE</div><h3>网关服务</h3></div></div><div class="action-row"><button class="btn ghost" id="restartServiceBtn">重启网关服务</button><button class="btn danger" id="rebootBtn">重启树莓派</button></div><div class="action-row"><button class="btn ghost" id="powerOnBtn">发送电台开机</button><button class="btn ghost" id="powerOffBtn">发送电台关机</button></div></article></div>
-        <article class="panel"><div class="panel-head"><div><div class="eyebrow">WEB LOGIN</div><h3>修改登录密码</h3></div></div><form id="passwordForm" class="form-grid four"><label>当前密码<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>新密码<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label><label>确认新密码<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label><div class="form-actions"><button class="btn primary" type="submit">修改登录密码</button></div></form><p class="muted">登录密码只用于 Web 管理页；网关客户端密码请在“电台网关”里设置。</p></article>
+        <div class="two-col"><article class="panel"><div class="panel-head"><div><div class="eyebrow">IDENTITY</div><h3>主机名</h3></div></div><form id="hostnameForm" class="inline-form"><input type="text" id="hostnameInput" placeholder="ARCH"><button class="btn primary" type="submit">保存主机名</button></form><p class="muted">保存后 mDNS 地址通常会在几秒内更新为 <code>主机名.local</code>。</p></article><article class="panel"><div class="panel-head"><div><div class="eyebrow">SERVICE</div><h3>网关服务</h3></div></div><div class="action-row"><button class="btn ghost" id="restartServiceBtn">重启网关服务</button><button class="btn danger" id="rebootBtn">重启树莓派</button></div><div class="action-row"><button class="btn ghost" id="powerOnBtn">发送电台开机</button><button class="btn ghost" id="powerOffBtn">发送电台关机</button></div></article></div>
+        <article class="panel"><div class="panel-head"><div><div class="eyebrow">WEB LOGIN</div><h3>修改登录密码</h3></div></div><form id="passwordForm" class="form-grid four"><label>当前密码<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>新密码<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label><label>确认新密码<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label><div class="form-actions"><button class="btn primary" type="submit">修改登录密码</button></div></form><p class="muted">首次设置会把同一个密码同步为网关连接密码；以后修改这里的登录密码不会自动修改网关密码。网关密码可在“电台网关”中单独修改。</p></article>
         <article class="panel about-panel"><div class="panel-head"><div><div class="eyebrow">ABOUT & LEGAL</div><h3>关于 ARCH ICOM Gateway</h3></div><span class="badge" id="aboutVersion">v—</span></div><div class="data-list"><div class="data-row"><span>软件名称</span><strong>ARCH ICOM Gateway</strong></div><div class="data-row"><span>作者</span><strong>ARCH 项目组（BG2GA）</strong></div><div class="data-row"><span>官方网站</span><strong><a href="https://arch.hljrsa.cn/downloads/" target="_blank" rel="noopener">arch.hljrsa.cn/downloads</a></strong></div><div class="data-row"><span>升级源</span><strong>hljrsa.cn:50113</strong></div></div><div class="action-row"><button class="btn ghost" type="button" id="openLegalAbout">免责声明与安全条款</button><button class="btn ghost" type="button" id="checkUpdateBtn">检查更新</button></div></article>
       </section>
 
@@ -149,12 +150,15 @@
     </main>
   </div>
 
-  <dialog id="wifiDialog"><form method="dialog" id="wifiForm"><div class="dialog-head"><div><div class="eyebrow">WIFI</div><h3 id="wifiDialogTitle">连接 WiFi</h3></div><button class="icon-btn" value="cancel">关闭</button></div><label>WiFi 名称<input id="wifiSSID" required></label><label>密码<input id="wifiPassword" type="password" autocomplete="current-password"></label><div class="dialog-actions"><button class="btn ghost" value="cancel">取消</button><button class="btn primary" id="wifiConnectBtn" value="default">连接</button></div></form></dialog>
-  <dialog id="updateDialog">
+  <dialog id="wifiDialog"><form method="dialog" id="wifiForm"><div class="dialog-head"><div><div class="eyebrow">WIFI</div><h3 id="wifiDialogTitle">连接 WiFi</h3></div><button class="icon-btn" value="cancel">关闭</button></div><label>WiFi 名称<input type="text" id="wifiSSID" required></label><label>密码<input id="wifiPassword" type="password" autocomplete="current-password"></label><div class="dialog-actions"><button class="btn ghost" value="cancel">取消</button><button class="btn primary" id="wifiConnectBtn" value="default">连接</button></div></form></dialog>
+  <dialog id="updateDialog" class="update-dialog">
     <div class="dialog-head"><div><div class="eyebrow">SOFTWARE UPDATE</div><h3>发现新版本 <span id="updateVersion"></span></h3></div><button class="icon-btn" type="button" id="updateLaterX">关闭</button></div>
     <div class="update-meta" id="updateMeta"></div>
     <pre class="update-notes" id="updateNotes"></pre>
-    <div class="update-progress hidden" id="updateProgress"><span class="spinner-small"></span><span id="updateProgressText">正在准备更新…</span></div>
+    <div class="update-progress hidden" id="updateProgress">
+      <div class="update-progress-head"><span class="spinner-small"></span><span id="updateProgressText">正在准备更新…</span><strong id="updateProgressPct">0%</strong></div>
+      <div class="update-progress-track"><div class="update-progress-bar" id="updateProgressBar"></div></div>
+    </div>
     <div class="dialog-actions"><button class="btn ghost" type="button" id="updateLater">稍后提醒</button><button class="btn primary" type="button" id="updateNow">立即更新</button></div>
   </dialog>
 

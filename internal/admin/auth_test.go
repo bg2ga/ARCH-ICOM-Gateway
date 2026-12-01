@@ -2,11 +2,18 @@ package admin
 
 import (
 	"encoding/hex"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"ic7300-lan-bridge/internal/config"
+	"ic7300-lan-bridge/internal/hal"
+	"ic7300-lan-bridge/internal/server"
 )
 
 func TestPBKDF2SHA256Vector(t *testing.T) {
@@ -117,5 +124,54 @@ func TestSessionCookieSecureBehindHTTPSProxy(t *testing.T) {
 	auth.SetCookie(rr, req, "token")
 	if len(rr.Result().Cookies()) == 0 || !rr.Result().Cookies()[0].Secure {
 		t.Fatal("HTTPS proxy cookie is not Secure")
+	}
+}
+func TestFirstSetupSyncsGatewayPassword(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	webPath := filepath.Join(dir, "web.json")
+	cfg := config.DefaultConfig()
+	cfg.Auth.Username = "admin"
+	cfg.Auth.Password = "initial-pass"
+	cfg.Serial.Driver = "mock"
+	cfg.Audio.Driver = "mock"
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	auth, _, err := LoadAuth(webPath, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridge := server.NewBridge(cfg, slog.Default(), hal.NewMockIC7300(cfg.RealCIVByte()), hal.NewMockAudioEngine())
+	s := &Server{cfg: cfg, bridge: bridge, auth: auth, bridgeConfigPath: cfgPath, logger: slog.Default()}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(`{"username":"operator","password":"setup-password"}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.Header.Set("Content-Type", "application/json")
+	cookieRR := httptest.NewRecorder()
+	s.ensureSetupCookie(cookieRR, req)
+	cookies := cookieRR.Result().Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("missing setup cookie")
+	}
+	req.AddCookie(cookies[0])
+	rr := httptest.NewRecorder()
+	s.handleSetup(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("setup status=%d body=%s", rr.Code, rr.Body.String())
+	}
+	loaded, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Auth.Username != "operator" || loaded.Auth.Password != "setup-password" {
+		t.Fatalf("gateway credentials not synced: %+v", loaded.Auth)
 	}
 }

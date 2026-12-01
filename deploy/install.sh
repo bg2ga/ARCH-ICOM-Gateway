@@ -76,6 +76,9 @@ systemctl daemon-reload
 systemctl enable nginx >/dev/null 2>&1 || true
 systemctl restart nginx
 systemctl enable "$SERVICE" >/dev/null 2>&1 || true
+if [ "$ARCH_UPDATE" = "1" ]; then
+  echo "restarting" > /run/arch-icom-gateway-update.status
+fi
 systemctl restart "$SERVICE"
 sleep 2
 

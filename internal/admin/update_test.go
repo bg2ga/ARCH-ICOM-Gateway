@@ -32,3 +32,32 @@ func TestSHA256Validation(t *testing.T) {
 		t.Fatal("invalid SHA256 accepted")
 	}
 }
+func TestUpdateProgressStages(t *testing.T) {
+	cases := map[string]int{
+		"downloading": 22,
+		"verifying":   45,
+		"extracting":  60,
+		"installing":  78,
+		"restarting":  88,
+		"success":     100,
+		"failed":      0,
+	}
+	for status, want := range cases {
+		if got, _ := updateProgressText(status); got != want {
+			t.Errorf("updateProgressText(%q)=%d want %d", status, got, want)
+		}
+	}
+}
+
+func TestActiveUpdateStatuses(t *testing.T) {
+	for _, status := range []string{"running", "downloading", "verifying", "extracting", "installing", "restarting"} {
+		if !updateStatusIsActive(status) {
+			t.Errorf("active status rejected: %s", status)
+		}
+	}
+	for _, status := range []string{"idle", "success", "failed", ""} {
+		if updateStatusIsActive(status) {
+			t.Errorf("inactive status accepted: %s", status)
+		}
+	}
+}
