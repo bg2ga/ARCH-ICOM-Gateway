@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+
+UNIT="${1:-arch-icom-gateway.service}"
+case "$UNIT" in
+  arch-icom-gateway.service) ;;
+  *) echo "unsupported unit: $UNIT" >&2; exit 2 ;;
+esac
+
+TRANSIENT_UNIT="arch-icom-gateway-restart-$(date +%s)-$$"
+exec /usr/bin/systemd-run --collect --quiet --unit="$TRANSIENT_UNIT" --on-active=1s \
+  /usr/bin/systemctl restart --no-block "$UNIT"

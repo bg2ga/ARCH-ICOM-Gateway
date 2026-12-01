@@ -1,0 +1,66 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ "${ARCH_GATEWAY_UPDATE_WORKER:-}" != "1" ]; then
+  UNIT="arch-icom-gateway-update-$(date +%s)"
+  exec systemd-run --collect --quiet --unit="$UNIT" --setenv=ARCH_GATEWAY_UPDATE_WORKER=1 \
+    /bin/bash "$0" "$@"
+fi
+
+VERSION="${1:-}"
+URL="${2:-}"
+WANT_SHA="${3:-}"
+[ -n "$VERSION" ] && [ -n "$URL" ] && [ -n "$WANT_SHA" ] || { echo "usage: $0 VERSION URL SHA256" >&2; exit 2; }
+case "$URL" in
+  https://hljrsa.cn:50113/*) ;;
+  *) echo "refusing non-ARCH HTTPS update URL: $URL" >&2; exit 2 ;;
+esac
+printf '%s' "$WANT_SHA" | grep -Eq '^[0-9a-fA-F]{64}$' || { echo "invalid SHA256" >&2; exit 2; }
+
+LOG=/var/log/arch-icom-gateway-update.log
+STATUS=/run/arch-icom-gateway-update.status
+: > "$LOG"
+echo "ARCH ICOM Gateway update to $VERSION started $(date -Is)" >>"$LOG"
+echo "running" > "$STATUS"
+
+TMP=$(mktemp -d)
+cleanup() { rm -rf "$TMP"; }
+trap cleanup EXIT
+PKG="$TMP/update.tar.gz"
+EXTRACT="$TMP/extract"
+mkdir -p "$EXTRACT"
+
+if ! curl -fsS --proto '=https' --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "ARCH-ICOM-Updater/$VERSION" -o "$PKG" "$URL" >>"$LOG" 2>&1; then
+  echo "failed" > "$STATUS"; echo "download failed" >>"$LOG"; exit 1
+fi
+if ! echo "$WANT_SHA  $PKG" | sha256sum -c - >>"$LOG" 2>&1; then
+  echo "failed" > "$STATUS"; echo "sha256 failed" >>"$LOG"; exit 1
+fi
+if tar -tzf "$PKG" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+  echo "failed" > "$STATUS"; echo "unsafe archive path" >>"$LOG"; exit 1
+fi
+if tar -tvzf "$PKG" | awk '$1 ~ /^[lh]/ {exit 1}'; then :; else
+  echo "failed" > "$STATUS"; echo "archive contains links" >>"$LOG"; exit 1
+fi
+if tar -tzf "$PKG" | grep -Ev '^arch-icom-gateway-installer/' | grep -q .; then
+  echo "failed" > "$STATUS"; echo "archive contains unexpected top-level entries" >>"$LOG"; exit 1
+fi
+if ! tar --no-same-owner --no-same-permissions -xzf "$PKG" -C "$EXTRACT" >>"$LOG" 2>&1; then
+  echo "failed" > "$STATUS"; echo "extract failed" >>"$LOG"; exit 1
+fi
+PKG_DIR=$(find "$EXTRACT" -mindepth 1 -maxdepth 1 -type d -name 'arch-icom-gateway-installer*' | head -1)
+if [ -z "$PKG_DIR" ] || [ ! -f "$PKG_DIR/install.sh" ]; then
+  echo "failed" > "$STATUS"; echo "installer not found" >>"$LOG"; exit 1
+fi
+if ! bash -n "$PKG_DIR/install.sh" >>"$LOG" 2>&1; then
+  echo "failed" > "$STATUS"; echo "install.sh syntax failed" >>"$LOG"; exit 1
+fi
+if ! (cd "$PKG_DIR" && ARCH_UPDATE=1 bash ./install.sh >>"$LOG" 2>&1); then
+  echo "failed" > "$STATUS"; echo "install failed" >>"$LOG"; exit 1
+fi
+INSTALLED=$(tr -d '\r\n' < /opt/arch-icom-gateway/VERSION 2>/dev/null || true)
+if [ "$INSTALLED" != "$VERSION" ]; then
+  echo "failed" > "$STATUS"; echo "version mismatch: expected $VERSION got $INSTALLED" >>"$LOG"; exit 1
+fi
+echo "success" > "$STATUS"
+echo "ARCH ICOM Gateway update to $VERSION completed $(date -Is)" >>"$LOG"

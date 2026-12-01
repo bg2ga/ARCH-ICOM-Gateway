@@ -1,0 +1,3 @@
+*.sh text eol=lf
+arch-icom-gateway-update text eol=lf
+arch-icom-gateway-restart text eol=lf

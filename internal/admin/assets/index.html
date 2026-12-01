@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07131f">
+  <title>ARCH ICOM Gateway</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div id="loginView" class="login-shell centered-login">
+    <section class="login-card login-card-centered">
+      <div class="login-brand">
+        <div class="brand-mark">A</div>
+        <div><div class="eyebrow">ARCH CONTROL PLANE</div><strong>ICOM Gateway</strong></div>
+      </div>
+      <div id="loginPane">
+        <div class="eyebrow login-kicker">SECURE CONSOLE</div>
+        <h2>登录管理页</h2>
+        <p class="muted">使用树莓派网关管理员账号登录。</p>
+        <form id="loginForm" class="stack">
+          <label>用户名<input id="loginUser" autocomplete="username" value="admin" required></label>
+          <label>密码<input id="loginPass" type="password" autocomplete="current-password" required></label>
+          <button class="btn primary wide" type="submit">进入控制台 <span>→</span></button>
+          <div id="loginNotice" class="inline-success" role="status"></div>
+          <div id="loginError" class="inline-error" role="alert"></div>
+        </form>
+      </div>
+      <div id="setupPane" class="hidden">
+        <div class="eyebrow login-kicker">FIRST-TIME SETUP</div>
+        <h2>设置初始管理密码</h2>
+        <p class="muted">首次安装需要设置管理密码。请在局域网或 VPN 内首次打开本页面时完成设置。</p>
+        <form id="setupForm" class="stack">
+          <label>管理用户名<input id="setupUser" autocomplete="username" value="admin" required></label>
+          <label>新密码<input id="setupPass" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>确认新密码<input id="setupPass2" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="legal-check"><input id="setupAgree" type="checkbox" required><span>我已阅读并同意 <button type="button" class="link-button" id="openLegalSetup">免责声明与安全使用条款</button></span></label>
+          <button class="btn primary wide" type="submit">保存密码并进入控制台 <span>→</span></button>
+          <div id="setupError" class="inline-error" role="alert"></div>
+        </form>
+      </div>
+      <p class="tiny login-footer">默认访问地址：<code>http://树莓派IP/</code> · <button type="button" class="link-button" id="openLegalFooter">免责声明</button> · <a href="https://arch.hljrsa.cn/downloads/" target="_blank" rel="noopener">ARCH 官网</a></p>
+    </section>
+  </div>
+
+
+  <div id="appView" class="app hidden">
+    <header class="topbar">
+      <div class="brand-lockup compact">
+        <div class="brand-mark">A</div>
+        <div><div class="eyebrow">ARCH CONTROL PLANE</div><strong>ICOM Gateway</strong></div>
+      </div>
+      <div class="topbar-status">
+        <span class="status-dot" id="topDot"></span><span id="topState">读取状态…</span>
+        <span class="top-divider"></span><span id="topHost">Raspberry Pi</span>
+        <span class="top-divider"></span><span id="topIP">-</span>
+      </div>
+      <div class="top-actions"><span id="topUser" class="user-chip">admin</span><button id="logoutBtn" class="icon-btn" title="退出登录">退出</button></div>
+    </header>
+
+    <aside class="sidebar">
+      <nav id="nav">
+        <button class="nav-item active" data-view="overview"><span class="nav-ico">◈</span><span>总览</span></button>
+        <button class="nav-item" data-view="network"><span class="nav-ico">⌁</span><span>网络</span></button>
+        <button class="nav-item" data-view="wifi"><span class="nav-ico">◌</span><span>WiFi</span></button>
+        <button class="nav-item" data-view="gateway"><span class="nav-ico">◫</span><span>电台网关</span></button>
+        <button class="nav-item" data-view="system"><span class="nav-ico">⚙</span><span>系统</span></button>
+        <button class="nav-item" data-view="logs"><span class="nav-ico">≡</span><span>日志</span></button>
+      </nav>
+      <div class="sidebar-foot"><span class="status-dot small" id="sideDot"></span><span id="sideState">未知</span><small id="sideUptime">-</small></div>
+    </aside>
+
+    <main class="content">
+      <section id="view-overview" class="view active">
+        <div class="page-title"><div><div class="eyebrow">DASHBOARD</div><h2>运行总览</h2><p>实时查看树莓派、USB 设备和 ICOM 网关状态。</p></div><button class="btn ghost" id="refreshBtn">刷新状态</button></div>
+        <div class="status-grid">
+          <article class="metric-card accent"><div class="metric-label">网关服务</div><div class="metric-value" id="ovService">—</div><div class="metric-sub" id="ovServiceSub">等待状态</div></article>
+          <article class="metric-card"><div class="metric-label">电台频率</div><div class="metric-value mono" id="ovFreq">—</div><div class="metric-sub" id="ovRadio">未连接</div></article>
+          <article class="metric-card"><div class="metric-label">客户端</div><div class="metric-value" id="ovClient">—</div><div class="metric-sub" id="ovClientSub">没有操作端</div></article>
+          <article class="metric-card"><div class="metric-label">频谱输出</div><div class="metric-value" id="ovFPS">—</div><div class="metric-sub" id="ovSpectrum">—</div></article>
+        </div>
+        <div class="status-grid resource-grid">
+          <article class="metric-card"><div class="metric-label">CPU 占用</div><div class="metric-value" id="ovCPU">—</div><div class="metric-sub" id="ovCPUSub">—</div></article>
+          <article class="metric-card"><div class="metric-label">内存占用</div><div class="metric-value" id="ovMEM">—</div><div class="metric-sub" id="ovMEMSub">—</div></article>
+          <article class="metric-card"><div class="metric-label">网络下行</div><div class="metric-value mono" id="ovNetRx">—</div><div class="metric-sub">当前总接收速率</div></article>
+          <article class="metric-card"><div class="metric-label">网络上行</div><div class="metric-value mono" id="ovNetTx">—</div><div class="metric-sub">当前总发送速率</div></article>
+        </div>
+        <div class="two-col">
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">RADIO LINK</div><h3>电台链路</h3></div><span class="badge" id="radioBadge">只读</span></div><div class="data-list" id="radioDetails"></div></article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">SYSTEM HEALTH</div><h3>树莓派健康</h3></div><span class="badge ok" id="healthBadge">正常</span></div><div class="data-list" id="healthDetails"></div></article>
+        </div>
+        <article class="panel"><div class="panel-head"><div><div class="eyebrow">HARDWARE</div><h3>USB 设备</h3></div><span class="badge" id="deviceCount">0 个设备</span></div><div id="deviceList" class="device-grid"></div></article>
+      </section>
+
+      <section id="view-network" class="view">
+        <div class="page-title"><div><div class="eyebrow">NETWORK</div><h2>网络配置</h2><p>设置树莓派有线 / WiFi 地址、网关和 DNS。</p></div><button class="btn ghost" id="refreshNetBtn">刷新</button></div>
+        <div class="two-col network-layout">
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">INTERFACES</div><h3>网络接口</h3></div></div><div id="interfaceList" class="interface-list"></div></article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">EDIT CONNECTION</div><h3>编辑连接</h3></div></div><form id="networkForm" class="form-grid">
+            <label>接口<select id="netInterface"></select></label><label>模式<select id="netMethod"><option value="auto">自动 DHCP</option><option value="static">静态 IPv4</option></select></label>
+            <label>IPv4 地址<input id="netAddress" placeholder="192.168.1.100"></label><label>前缀<input id="netPrefix" type="number" min="1" max="32" value="24"></label>
+            <label>网关<input id="netGateway" placeholder="192.168.7.1"></label><label>DNS<input id="netDNS" placeholder="192.168.7.1, 223.5.5.5"></label>
+            <div class="form-actions"><button class="btn primary" type="submit">应用网络配置</button></div>
+            <p class="warning">修改正在使用的接口会短暂断开连接。建议先通过有线网络访问管理页，并保存当前地址。</p>
+          </form></article>
+        </div>
+      </section>
+
+      <section id="view-wifi" class="view">
+        <div class="page-title"><div><div class="eyebrow">WIRELESS</div><h2>WiFi 管理</h2><p>扫描附近网络，切换树莓派的无线连接。</p></div><button class="btn ghost" id="scanBtn">重新扫描</button></div>
+        <div class="two-col">
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">CURRENT</div><h3>当前无线连接</h3></div></div><div id="wifiCurrent" class="data-list"></div></article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">AVAILABLE</div><h3>附近网络</h3></div><span class="badge" id="wifiCount">0 个</span></div><div id="wifiList" class="wifi-list"></div></article>
+        </div>
+      </section>
+
+      <section id="view-gateway" class="view">
+        <div class="page-title"><div><div class="eyebrow">ICOM GATEWAY</div><h2>电台网关配置</h2><p>配置 USB 串口、音频设备、UDP 端口和 CI-V 参数。保存后服务会自动重启。</p></div></div>
+        <form id="gatewayForm">
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">PORTS & ACCESS</div><h3>监听与登录</h3></div></div><div class="form-grid four">
+            <label>监听地址<input id="bridge-bind" value="0.0.0.0"></label><label>控制端口<input id="control-port" type="number" value="50001"></label><label>CI-V 端口<input id="serial-port" type="number" value="50002"></label><label>音频端口<input id="audio-port" type="number" value="50003"></label>
+            <label>网关用户名<input id="auth-username"></label><label>网关密码<input id="auth-password" type="text" minlength="1" maxlength="16" autocomplete="off" placeholder="留空保持不变"></label>
+          </div></article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">CI-V / MODEL</div><h3>电台参数</h3></div></div><div class="form-grid four">
+            <label>电台型号<select id="emulated-model"><option value="" disabled selected>请选择电台型号</option><option value="IC-705">IC-705</option><option value="IC-7100">IC-7100</option><option value="IC-7200">IC-7200</option><option value="IC-7300">IC-7300</option><option value="IC-7300MK2">IC-7300MK2</option><option value="IC-7410">IC-7410</option><option value="IC-7600">IC-7600</option><option value="IC-7610">IC-7610</option><option value="IC-7700">IC-7700</option><option value="IC-7760">IC-7760</option><option value="IC-7800">IC-7800</option><option value="IC-7850">IC-7850</option><option value="IC-7851">IC-7851</option><option value="IC-905">IC-905</option><option value="IC-9100">IC-9100</option><option value="IC-9700">IC-9700</option></select></label><label>客户端 CI-V<input id="emulated-civ" value="0x94"></label><label>电台 CI-V<input id="real-civ" value="0x94"></label><label>MAC 地址<input id="mac-address"></label>
+            <label>连接类型<input id="connection-type" value="FTTH"></label><label>CI-V 波特率<input id="baud-rate" type="number" value="115200"></label><label>频谱模式<select id="spectrum-mode"><option value="reassemble">重组 / 平滑</option><option value="passthrough">直接转发</option></select></label><label>频谱插值 FPS<input id="spectrum-fps" type="number" min="0" max="60" value="30"></label>
+          </div><p class="model-note"><span id="modelHintText">请选择实际电台型号，系统会填入对应的 CI-V 地址和常用串口参数。</span> <button type="button" class="link-button hidden" id="applyDetectedModel">应用检测到的型号</button></p><input id="enable-mk2-shim" type="checkbox" hidden></article>
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">USB AUDIO</div><h3>USB 串口与声卡</h3></div></div><div class="form-grid four">
+            <label>串口驱动<select id="serial-driver"><option value="real">真实 USB 串口</option><option value="mock">模拟电台</option></select></label><label>串口设备<input id="serial-device" value="/dev/ttyUSB0"></label><label>串口波特率<input id="serial-baud" type="number" value="115200"></label><label>重连间隔 ms<input id="reconnect-ms" type="number" value="2000"></label>
+            <label>音频驱动<select id="audio-driver"><option value="malgo">ALSA / miniaudio</option><option value="none">关闭音频</option><option value="mock">模拟音频</option></select></label><label>录音设备<input id="capture-device" value="USB Audio CODEC"></label><label>播放设备<input id="playback-device" value="USB Audio CODEC"></label><label>抖动缓冲 ms<input id="jitter-ms" type="number" value="60"></label>
+            <label>日志级别<select id="log-level"><option value="info">info</option><option value="debug">debug</option><option value="warn">warn</option><option value="error">error</option></select></label>
+          </div><p class="warning">切换真实串口前，请在电台设置里关闭 USB SEND 与 USB Keying (CW/RTTY)，将 CI-V USB Port 设为 Unlink from [REMOTE]，并把 CI-V USB Baud Rate 设为与上方串口波特率一致。不同机型的菜单名称可能不同，请以实际菜单为准；否则串口打开瞬间可能误触发发射。</p></article>
+          <article class="panel danger-panel"><div class="panel-head"><div><div class="eyebrow">TX SAFETY</div><h3>发射许可</h3></div><label class="switch"><input id="tx-enabled" type="checkbox"><span></span></label></div><p class="warning">默认只读。开启发射前必须使用假负载、最低功率并在电台本机打开 TX Time-out Timer。程序崩溃、USB 断线或网络中断时，软件无法保证停止指令送达电台。</p><label class="check-row"><input id="confirm-tx" type="checkbox"> 我确认已采取假负载、最低功率、TOT 和人工值守措施</label></article>
+          <div class="save-bar"><span id="saveHint">修改后保存并重启网关。</span><button class="btn primary" type="submit">保存网关配置</button></div>
+        </form>
+      </section>
+
+      <section id="view-system" class="view">
+        <div class="page-title"><div><div class="eyebrow">SYSTEM</div><h2>系统维护</h2><p>主机名、服务重启和树莓派电源操作。</p></div></div>
+        <div class="two-col"><article class="panel"><div class="panel-head"><div><div class="eyebrow">IDENTITY</div><h3>主机名</h3></div></div><form id="hostnameForm" class="inline-form"><input id="hostnameInput" placeholder="ARCH"><button class="btn primary" type="submit">保存主机名</button></form><p class="muted">保存后 mDNS 地址通常会在几秒内更新为 <code>主机名.local</code>。</p></article><article class="panel"><div class="panel-head"><div><div class="eyebrow">SERVICE</div><h3>网关服务</h3></div></div><div class="action-row"><button class="btn ghost" id="restartServiceBtn">重启网关服务</button><button class="btn danger" id="rebootBtn">重启树莓派</button></div><div class="action-row"><button class="btn ghost" id="powerOnBtn">发送电台开机</button><button class="btn ghost" id="powerOffBtn">发送电台关机</button></div></article></div>
+        <article class="panel"><div class="panel-head"><div><div class="eyebrow">WEB LOGIN</div><h3>修改登录密码</h3></div></div><form id="passwordForm" class="form-grid four"><label>当前密码<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>新密码<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label><label>确认新密码<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label><div class="form-actions"><button class="btn primary" type="submit">修改登录密码</button></div></form><p class="muted">登录密码只用于 Web 管理页；网关客户端密码请在“电台网关”里设置。</p></article>
+        <article class="panel about-panel"><div class="panel-head"><div><div class="eyebrow">ABOUT & LEGAL</div><h3>关于 ARCH ICOM Gateway</h3></div><span class="badge" id="aboutVersion">v—</span></div><div class="data-list"><div class="data-row"><span>软件名称</span><strong>ARCH ICOM Gateway</strong></div><div class="data-row"><span>作者</span><strong>ARCH 项目组（BG2GA）</strong></div><div class="data-row"><span>官方网站</span><strong><a href="https://arch.hljrsa.cn/downloads/" target="_blank" rel="noopener">arch.hljrsa.cn/downloads</a></strong></div><div class="data-row"><span>升级源</span><strong>hljrsa.cn:50113</strong></div></div><div class="action-row"><button class="btn ghost" type="button" id="openLegalAbout">免责声明与安全条款</button><button class="btn ghost" type="button" id="checkUpdateBtn">检查更新</button></div></article>
+      </section>
+
+      <section id="view-logs" class="view">
+        <div class="page-title"><div><div class="eyebrow">OBSERVABILITY</div><h2>运行日志</h2><p>查看 ICOM 网关、OpenWebRX 和系统服务日志。</p></div><div class="inline-form"><select id="logUnit"><option value="arch-icom-gateway.service">ARCH ICOM Gateway</option><option value="openwebrx.service">OpenWebRX</option><option value="arch-tv.service">ARCH TV</option><option value="nginx.service">Nginx</option></select><button class="btn ghost" id="refreshLogsBtn">刷新日志</button></div></div>
+        <article class="panel"><pre id="logOutput" class="log-output">点击刷新读取日志。</pre></article>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="wifiDialog"><form method="dialog" id="wifiForm"><div class="dialog-head"><div><div class="eyebrow">WIFI</div><h3 id="wifiDialogTitle">连接 WiFi</h3></div><button class="icon-btn" value="cancel">关闭</button></div><label>WiFi 名称<input id="wifiSSID" required></label><label>密码<input id="wifiPassword" type="password" autocomplete="current-password"></label><div class="dialog-actions"><button class="btn ghost" value="cancel">取消</button><button class="btn primary" id="wifiConnectBtn" value="default">连接</button></div></form></dialog>
+  <dialog id="updateDialog">
+    <div class="dialog-head"><div><div class="eyebrow">SOFTWARE UPDATE</div><h3>发现新版本 <span id="updateVersion"></span></h3></div><button class="icon-btn" type="button" id="updateLaterX">关闭</button></div>
+    <div class="update-meta" id="updateMeta"></div>
+    <pre class="update-notes" id="updateNotes"></pre>
+    <div class="update-progress hidden" id="updateProgress"><span class="spinner-small"></span><span id="updateProgressText">正在准备更新…</span></div>
+    <div class="dialog-actions"><button class="btn ghost" type="button" id="updateLater">稍后提醒</button><button class="btn primary" type="button" id="updateNow">立即更新</button></div>
+  </dialog>
+
+  <dialog id="legalDialog" class="legal-dialog">
+    <div class="dialog-head"><div><div class="eyebrow">LEGAL & SAFETY</div><h3>免责声明与安全使用条款</h3></div><button class="icon-btn" type="button" id="legalClose">关闭</button></div>
+    <div class="legal-content">
+      <p><strong>ARCH ICOM Gateway</strong> 是用于用户自有 ICOM 电台远程控制的辅助软件。作者：ARCH 项目组（BG2GA）。官方网站：<a href="https://arch.hljrsa.cn/downloads/" target="_blank" rel="noopener">https://arch.hljrsa.cn/downloads/</a>。</p>
+      <p>本软件按“现状”提供，不附带任何明示或默示担保。无线电发射、功放、天调、电源、天线、USB 声卡和网络设备存在电气、射频、过热、干扰及设备损坏风险。用户必须自行确认设备接线、供电、接地、散热、驻波、假负载、发射功率和散热条件。</p>
+      <p><strong>远程 PTT 特别警告：</strong>使用远程发射前，必须在电台本机开启 TX Time-out Timer，并使用假负载、最低发射功率和人工值守。手机断网、网络丢失、USB 掉线、系统被强制结束、程序崩溃或电源中断时，任何手机端软件都无法保证 PTT OFF 指令送达电台，最终必须依赖电台自身的发射超时保护。</p>
+      <p>用户应遵守所在国家和地区的无线电管理法规、执照和频率使用规定，不得将本软件用于非法发射、干扰、未授权接入或其他违法用途。因用户配置、操作、设备故障、网络故障、第三方软件、继电器/接口误动作、供电异常或不可抗力造成的设备损坏、数据丢失、通信中断、人身伤害、法律责任或其他损失，作者及本项目在法律允许的最大范围内不承担责任。</p>
+      <p>本软件包含的开源组件分别遵循其原始许可证；ICOM、RS-BA1 等商标归其权利人所有，本项目与 Icom 公司无隶属或授权关系。继续安装或使用即表示用户已理解并接受本声明。</p>
+    </div>
+    <div class="dialog-actions"><button class="btn primary" type="button" id="legalAgree">我已阅读并理解</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+

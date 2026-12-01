@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 把 @DIR@ 换成放 IcomLanBridge.app 和 config.json 的绝对路径，用法见 README -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.ic7300.lanbridge</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@DIR@/IcomLanBridge.app/Contents/MacOS/icom-lan-bridge</string>
+        <string>-config</string>
+        <string>@DIR@/config.json</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>@DIR@</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>@DIR@/bridge.log</string>
+    <key>StandardErrorPath</key>
+    <string>@DIR@/bridge.log</string>
+</dict>
+</plist>

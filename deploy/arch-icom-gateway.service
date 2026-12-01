@@ -1,0 +1,19 @@
+[Unit]
+Description=ARCH ICOM Gateway
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@APP_USER@
+Group=@APP_GROUP@
+SupplementaryGroups=dialout audio netdev
+WorkingDirectory=/opt/arch-icom-gateway
+ExecStart=/opt/arch-icom-gateway/arch-icom-gateway -config /etc/arch-icom-gateway/config.json -web-config /etc/arch-icom-gateway/web.json -web-addr 127.0.0.1:8088 -service-name arch-icom-gateway.service
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=8
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+# Local configuration and logs
+config.json
+configs/config.json
+*.local.json
+bridge.log*
+.env
+.env.*
+*.key
+*.pem
+
+# Build output
+bin/
+/icom-lan-bridge
+*.test
+*.out
+coverage.txt
+
+# Release artifacts
+*.tar.gz
+*.zip
+*.exe
+*.dmg
+*.apk
+.DS_Store
+.vscode/
+.idea/

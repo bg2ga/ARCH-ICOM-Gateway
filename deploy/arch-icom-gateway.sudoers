@@ -1,0 +1,5 @@
+@APP_USER@ ALL=(root) NOPASSWD: /usr/bin/nmcli *
+@APP_USER@ ALL=(root) NOPASSWD: /usr/bin/hostnamectl set-hostname *
+@APP_USER@ ALL=(root) NOPASSWD: /usr/local/sbin/arch-icom-gateway-restart arch-icom-gateway.service
+@APP_USER@ ALL=(root) NOPASSWD: /usr/local/sbin/arch-icom-gateway-update *
+@APP_USER@ ALL=(root) NOPASSWD: /usr/sbin/reboot
