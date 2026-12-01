@@ -1,6 +1,7 @@
 # Local configuration and logs
-config.json
-configs/config.json
+/config.json
+/configs/config.json
+!/deploy/config.json
 *.local.json
 bridge.log*
 .env

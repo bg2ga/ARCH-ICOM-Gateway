@@ -1,0 +1,35 @@
+{
+  "bind_addr": "0.0.0.0",
+  "control_port": 50001,
+  "serial_port": 50002,
+  "audio_port": 50003,
+  "auth": {
+    "username": "admin",
+    "password": "__ARCH_GENERATE__"
+  },
+  "radio": {
+    "emulated_model": "IC-7300",
+    "emulated_civ_addr": "0x94",
+    "real_civ_addr": "0x94",
+    "mac_address": "00:90:C7:73:00:02",
+    "connection_type": "FTTH",
+    "baud_rate": 115200,
+    "enable_mk2_shim": false,
+    "spectrum_mode": "reassemble",
+    "spectrum_interp_fps": 30,
+    "tx_enabled": false
+  },
+  "serial": {
+    "driver": "mock",
+    "device": "",
+    "baud_rate": 115200,
+    "reconnect_interval_ms": 2000
+  },
+  "audio": {
+    "driver": "mock",
+    "capture_device": "USB Audio CODEC",
+    "playback_device": "USB Audio CODEC",
+    "jitter_buffer_ms": 60
+  },
+  "log_level": "info"
+}
